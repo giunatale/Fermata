@@ -51,6 +51,7 @@ final class PreviousMediaApp {
 		takingOverFrom = null;
 		takingOverTime = 0L;
 		if (pkg == null) return;
+		Log.i("Previous media app: ", pkg);
 		prefs.applyStringPref(MediaLibPrefs.PREVIOUS_MEDIA_APP, pkg);
 		tookOver = true;
 	}
@@ -67,7 +68,10 @@ final class PreviousMediaApp {
 
 	// Called when Fermata's car screen is closed with nothing to resume, while Android Auto is projecting
 	static void handBack(Context ctx, MediaLibPrefs prefs) {
-		if (!tookOver) return;
+		if (!tookOver) {
+			Log.i("No handoff: Fermata hasn't taken over from another media app");
+			return;
+		}
 		List<MediaController> sessions = getSessions(ctx, prefs);
 		if (sessions == null) return;
 		String pkg = prefs.getStringPref(MediaLibPrefs.PREVIOUS_MEDIA_APP);
@@ -78,6 +82,7 @@ final class PreviousMediaApp {
 			if (c.getPackageName().equals(ctx.getPackageName())) continue;
 			PlaybackState st = c.getPlaybackState();
 			if ((st == null) || (st.getState() != PlaybackState.STATE_PLAYING)) continue;
+			Log.i("No handoff: ", c.getPackageName(), " is already playing");
 			if (c.getPackageName().equals(pkg)) tookOver = false;
 			return;
 		}
@@ -95,6 +100,7 @@ final class PreviousMediaApp {
 
 		for (MediaController c : sessions) {
 			if (!pkg.equals(c.getPackageName())) continue;
+			Log.i("Resuming the previous media app: ", pkg);
 			c.getTransportControls().play();
 			return;
 		}
@@ -102,6 +108,7 @@ final class PreviousMediaApp {
 		// No session left: try its media button receiver
 		Intent i = new Intent(Intent.ACTION_MEDIA_BUTTON).setPackage(pkg);
 		if (ctx.getPackageManager().queryBroadcastReceivers(i, 0).isEmpty()) return;
+		Log.i("Sending play to the previous media app: ", pkg);
 		ctx.sendBroadcast(new Intent(i).putExtra(Intent.EXTRA_KEY_EVENT,
 				new KeyEvent(ACTION_DOWN, KEYCODE_MEDIA_PLAY)));
 		ctx.sendBroadcast(new Intent(i).putExtra(Intent.EXTRA_KEY_EVENT,
